@@ -521,7 +521,10 @@ function renderRestaurantCard(r) {
                     </div>
                 </dl>
 
-                <a href="restaurant.html?id=${r.id}" class="btn ${m.btnClass}">View Safety Report</a>
+                <div style="display: flex; gap: var(--space-2); margin-top: auto;">
+                    <a href="order.html?id=${r.id}" class="btn btn-primary" style="flex: 1; padding: 10px 12px; font-size: 0.86rem;">Order Food</a>
+                    <a href="restaurant.html?id=${r.id}" class="btn ${m.btnClass}" style="flex: 1; padding: 10px 12px; font-size: 0.86rem;">Safety Report</a>
+                </div>
             </div>
         </article>
     `;
@@ -804,7 +807,8 @@ function initRestaurantDetailPage() {
             : "This kitchen has an outdated inspection or active safety alert. SafeBite displays a pre-order warning before checkout."}
                 </p>
                 <div style="display: flex; flex-wrap: wrap; gap: var(--space-3);">
-                    <button type="button" class="btn btn-primary" id="orderCheckBtn">Simulate Order Check</button>
+                    <a href="order.html?id=${r.id}" class="btn btn-primary">Order Food Now</a>
+                    <button type="button" class="btn btn-outline" id="orderCheckBtn">Simulate Safety Check</button>
                     <a href="contact.html?subject=report&restaurant=${encodeURIComponent(r.name)}" class="btn btn-outline">Report a Hygiene Issue</a>
                 </div>
             </div>
@@ -1566,9 +1570,564 @@ function initOwnerPages() {
     }
 }
 
+/* =========================================================
+   FOOD ORDERING, CART, CHECKOUT & ORDER TRACKING
+   ========================================================= */
+function getMenuForRestaurant(id) {
+    const menus = {
+        "green-leaf-kitchen": [
+            { id: "gl-1", name: "Avocado Quinoa Power Bowl", price: 299, veg: true, category: "Bowls & Mains", desc: "Organic mixed greens, roasted sweet potato, quinoa, avocado & lemon tahini.", img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=500&q=80" },
+            { id: "gl-2", name: "Mediterranean Falafel Salad", price: 269, veg: true, category: "Bowls & Mains", desc: "Crispy chickpea falafel, hummus, cherry tomatoes, cucumber & pita crisps.", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=80" },
+            { id: "gl-3", name: "Grilled Herb Chicken Bowl", price: 329, veg: false, category: "Bowls & Mains", desc: "Chargrilled herb chicken breast over brown rice with roasted peppers.", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=500&q=80" },
+            { id: "gl-4", name: "Garlic Hummus & Multigrain Pita", price: 179, veg: true, category: "Starters & Sides", desc: "Freshly whipped olive oil hummus served with warm toasted pita.", img: "https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=500&q=80" },
+            { id: "gl-5", name: "Cold-Pressed Green Detox", price: 149, veg: true, category: "Beverages", desc: "Kale, green apple, cucumber, mint & ginger pressed fresh.", img: "https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=500&q=80" }
+        ],
+        "urban-spice-house": [
+            { id: "us-1", name: "Butter Chicken & Garlic Naan", price: 349, veg: false, category: "Bowls & Mains", desc: "Slow-simmered tomato makhani gravy with smoky tandoori chicken & 2 naans.", img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=500&q=80" },
+            { id: "us-2", name: "Paneer Tikka Masala Bowl", price: 299, veg: true, category: "Bowls & Mains", desc: "Charred cottage cheese cubes in rich spiced gravy with jeera rice.", img: "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=500&q=80" },
+            { id: "us-3", name: "Smoky Tandoori Platter", price: 389, veg: false, category: "Starters & Sides", desc: "Assorted chicken tikka, seekh kebab & mint chutney.", img: "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=500&q=80" },
+            { id: "us-4", name: "Crispy Samosa Chaat", price: 159, veg: true, category: "Starters & Sides", desc: "Crushed Punjabi samosas topped with yogurt, tamarind & sev.", img: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=500&q=80" },
+            { id: "us-5", name: "Mango Lassi", price: 129, veg: true, category: "Beverages", desc: "Chilled Alphonso mango yogurt smoothie with cardamom.", img: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=500&q=80" }
+        ],
+        "street-bowl-express": [
+            { id: "sb-1", name: "Spicy Dan Dan Noodle Bowl", price: 249, veg: true, category: "Bowls & Mains", desc: "Hand-pulled noodles in chili sesame sauce with bok choy & scallions.", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=500&q=80" },
+            { id: "sb-2", name: "Teriyaki Chicken Ramen", price: 299, veg: false, category: "Bowls & Mains", desc: "Rich miso broth, glazed chicken, soft-boiled egg & nori.", img: "https://images.unsplash.com/photo-1557872943-16a5ac26437e?auto=format&fit=crop&w=500&q=80" },
+            { id: "sb-3", name: "Crispy Veg Gyoza (6 pcs)", price: 189, veg: true, category: "Starters & Sides", desc: "Pan-seared dumplings with soy-ginger dipping sauce.", img: "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=500&q=80" },
+            { id: "sb-4", name: "Iced Peach Jasmine Tea", price: 119, veg: true, category: "Beverages", desc: "Brewed jasmine green tea over ice with white peach.", img: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=500&q=80" }
+        ],
+        "royal-taste-corner": [
+            { id: "rt-1", name: "Charcoal Seekh Kebab Platter", price: 339, veg: false, category: "Bowls & Mains", desc: "Spiced minced lamb skewers grilled over charcoal with rumali roti.", img: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=500&q=80" },
+            { id: "rt-2", name: "Royal Dum Biryani", price: 289, veg: false, category: "Bowls & Mains", desc: "Fragrant basmati rice slow-cooked with saffron & whole spices.", img: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=500&q=80" },
+            { id: "rt-3", name: "Tandoori Malai Broccoli", price: 229, veg: true, category: "Starters & Sides", desc: "Creamy cashew-marinated broccoli florets roasted in clay oven.", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=80" },
+            { id: "rt-4", name: "Mint Chaas", price: 99, veg: true, category: "Beverages", desc: "Spiced buttermilk with roasted cumin & fresh coriander.", img: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=500&q=80" }
+        ]
+    };
+
+    return menus[id] || [
+        { id: id + "-1", name: "Chef's Signature Platter", price: 319, veg: true, category: "Bowls & Mains", desc: "Freshly prepared house specialty served with seasonal sides.", img: getRestaurantImage(id) },
+        { id: id + "-2", name: "Protein & Herb Rice Bowl", price: 289, veg: false, category: "Bowls & Mains", desc: "Balanced warm grain bowl with house-roasted protein & glaze.", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=500&q=80" },
+        { id: id + "-3", name: "Crispy Artisan Starters", price: 179, veg: true, category: "Starters & Sides", desc: "Lightly seasoned crispy bites with signature dip.", img: "https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=500&q=80" },
+        { id: id + "-4", name: "Fresh Citrus Cooler", price: 119, veg: true, category: "Beverages", desc: "Refreshing sparkling lime & mint cooler.", img: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=500&q=80" }
+    ];
+}
+
+function getCart() {
+    try {
+        return JSON.parse(localStorage.getItem("safebite_cart") || "null") || { restaurantId: null, items: {}, promo: "" };
+    } catch (e) {
+        return { restaurantId: null, items: {}, promo: "" };
+    }
+}
+
+function saveCart(cart) {
+    localStorage.setItem("safebite_cart", JSON.stringify(cart));
+    updateHeaderCartBadge();
+}
+
+function updateHeaderCartBadge() {
+    const actionsEl = document.querySelector(".nav-actions");
+    if (!actionsEl) return;
+    const cart = getCart();
+    const totalCount = Object.values(cart.items).reduce(function (sum, q) { return sum + q; }, 0);
+
+    let pill = document.getElementById("headerCartPill");
+    if (totalCount > 0) {
+        const href = cart.restaurantId ? `order.html?id=${cart.restaurantId}` : "order.html";
+        if (!pill) {
+            pill = document.createElement("a");
+            pill.id = "headerCartPill";
+            pill.className = "cart-nav-pill";
+            actionsEl.prepend(pill);
+        }
+        pill.href = href;
+        pill.innerHTML = `🛒 Cart <span class="cart-count-badge">${totalCount}</span>`;
+    } else if (pill) {
+        pill.remove();
+    }
+}
+
+function initOrderPage() {
+    const root = document.getElementById("orderPageRoot");
+    if (!root) return;
+
+    const params = new URLSearchParams(window.location.search);
+    let currentRestId = params.get("id") || getCart().restaurantId || "green-leaf-kitchen";
+    let restaurant = SAFEBITE_RESTAURANTS.find(function (r) { return r.id === currentRestId; }) || SAFEBITE_RESTAURANTS[0];
+    currentRestId = restaurant.id;
+
+    let activeCategory = "all";
+    let vegOnly = false;
+    let searchQuery = "";
+
+    function renderOrderShell() {
+        const m = getStatusMeta(restaurant.status);
+        const menu = getMenuForRestaurant(restaurant.id);
+        const categories = ["all"].concat([...new Set(menu.map(function (i) { return i.category; }))]);
+        const restOptions = SAFEBITE_RESTAURANTS.map(function (r) {
+            return `<option value="${r.id}" ${r.id === restaurant.id ? "selected" : ""}>${r.name} (${r.score}/100 • ${r.statusLabel})</option>`;
+        }).join("");
+
+        const safetyBanner = restaurant.status === "verified"
+            ? `<div class="form-alert form-alert-success show" style="margin-bottom: var(--space-6);">✔ Verified Safe Kitchen (${restaurant.score}/100) — Last inspected ${restaurant.lastInspected}. FSSAI &amp; HACCP active.</div>`
+            : `<div class="form-alert form-alert-error show" style="margin-bottom: var(--space-6);">⚠ ${restaurant.statusLabel} (${restaurant.score}/100) — Last inspected ${restaurant.lastInspected}. <a href="restaurant.html?id=${restaurant.id}" style="text-decoration: underline;">View Safety Report</a> before ordering.</div>`;
+
+        root.innerHTML = `
+            <div class="surface-card" style="margin-bottom: var(--space-6);">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-4);">
+                    <div>
+                        <span class="status-badge ${m.badgeClass}" style="position: static; margin-bottom: var(--space-2);"><span class="status-dot"></span> ${restaurant.statusLabel} • ${restaurant.score}/100</span>
+                        <h1 class="page-title" style="margin-bottom: var(--space-1);">${restaurant.name}</h1>
+                        <p style="color: var(--text-muted);">${restaurant.cuisine} • ${restaurant.area}</p>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: var(--space-2); min-width: 260px;">
+                        <label for="orderRestSwitcher" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Switch Restaurant</label>
+                        <select id="orderRestSwitcher" class="sort-select">${restOptions}</select>
+                    </div>
+                </div>
+            </div>
+
+            ${safetyBanner}
+
+            <div class="order-layout">
+                <div>
+                    <div class="menu-toolbar">
+                        <div class="quick-pills" id="menuCatPills">
+                            ${categories.map(function (c) {
+                                return `<button type="button" class="pill-btn ${c === activeCategory ? "active" : ""}" data-cat="${c}">${c === "all" ? "All Dishes" : c}</button>`;
+                            }).join("")}
+                        </div>
+
+                        <div style="display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;">
+                            <label class="veg-toggle-label">
+                                <input type="checkbox" id="vegOnlyToggle" ${vegOnly ? "checked" : ""} style="accent-color: var(--safe);">
+                                Veg Only
+                            </label>
+                            <input type="search" id="menuSearchInput" class="form-control" placeholder="Search dishes..." style="width: 190px; padding: 8px 12px;" value="${searchQuery}">
+                        </div>
+                    </div>
+
+                    <div id="menuItemsList" class="menu-list"></div>
+                </div>
+
+                <aside class="surface-card cart-card" id="cartSidebar"></aside>
+            </div>
+        `;
+
+        document.getElementById("orderRestSwitcher").addEventListener("change", function (e) {
+            window.location.href = "order.html?id=" + e.target.value;
+        });
+
+        document.querySelectorAll("#menuCatPills .pill-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                activeCategory = btn.getAttribute("data-cat");
+                document.querySelectorAll("#menuCatPills .pill-btn").forEach(function (b) { b.classList.remove("active"); });
+                btn.classList.add("active");
+                renderMenuItems();
+            });
+        });
+
+        document.getElementById("vegOnlyToggle").addEventListener("change", function (e) {
+            vegOnly = e.target.checked;
+            renderMenuItems();
+        });
+
+        document.getElementById("menuSearchInput").addEventListener("input", function (e) {
+            searchQuery = e.target.value.trim().toLowerCase();
+            renderMenuItems();
+        });
+
+        renderMenuItems();
+        renderCartSidebar();
+    }
+
+    function updateQty(itemId, delta) {
+        let cart = getCart();
+        if (cart.restaurantId && cart.restaurantId !== restaurant.id && Object.keys(cart.items).length > 0) {
+            cart = { restaurantId: restaurant.id, items: {}, promo: "" };
+            showToast(`Started fresh cart for ${restaurant.name}.`);
+        }
+        cart.restaurantId = restaurant.id;
+        const next = (cart.items[itemId] || 0) + delta;
+        if (next <= 0) {
+            delete cart.items[itemId];
+        } else {
+            cart.items[itemId] = next;
+        }
+        saveCart(cart);
+        renderMenuItems();
+        renderCartSidebar();
+    }
+
+    function renderMenuItems() {
+        const listEl = document.getElementById("menuItemsList");
+        if (!listEl) return;
+        const cart = getCart();
+        const menu = getMenuForRestaurant(restaurant.id);
+
+        const filtered = menu.filter(function (item) {
+            if (activeCategory !== "all" && item.category !== activeCategory) return false;
+            if (vegOnly && !item.veg) return false;
+            if (searchQuery && !(item.name + " " + item.desc).toLowerCase().includes(searchQuery)) return false;
+            return true;
+        });
+
+        if (!filtered.length) {
+            listEl.innerHTML = `<div class="empty-state"><h3>No dishes matched</h3><p>Try turning off Veg Only or clearing your search.</p></div>`;
+            return;
+        }
+
+        listEl.innerHTML = filtered.map(function (item) {
+            const qty = (cart.restaurantId === restaurant.id && cart.items[item.id]) ? cart.items[item.id] : 0;
+            const actionHTML = qty === 0
+                ? `<button type="button" class="add-dish-btn" data-add="${item.id}">+ ADD</button>`
+                : `<div class="qty-control"><button type="button" class="qty-btn" data-dec="${item.id}">−</button><span class="qty-val">${qty}</span><button type="button" class="qty-btn" data-inc="${item.id}">+</button></div>`;
+
+            return `
+                <article class="menu-item-card">
+                    <div class="menu-item-info">
+                        <span class="diet-dot ${item.veg ? "" : "non-veg"}" title="${item.veg ? "Vegetarian" : "Non-Vegetarian"}"></span>
+                        <h3 class="menu-item-title">${item.name}</h3>
+                        <p class="menu-item-price">₹${item.price}</p>
+                        <p class="menu-item-desc">${item.desc}</p>
+                    </div>
+                    <div class="menu-item-media">
+                        <img class="menu-item-img" src="${item.img}" alt="${item.name}" loading="lazy">
+                        ${actionHTML}
+                    </div>
+                </article>
+            `;
+        }).join("");
+
+        listEl.querySelectorAll("[data-add]").forEach(function (b) {
+            b.addEventListener("click", function () { updateQty(b.getAttribute("data-add"), 1); });
+        });
+        listEl.querySelectorAll("[data-inc]").forEach(function (b) {
+            b.addEventListener("click", function () { updateQty(b.getAttribute("data-inc"), 1); });
+        });
+        listEl.querySelectorAll("[data-dec]").forEach(function (b) {
+            b.addEventListener("click", function () { updateQty(b.getAttribute("data-dec"), -1); });
+        });
+    }
+
+    function renderCartSidebar() {
+        const cartEl = document.getElementById("cartSidebar");
+        if (!cartEl) return;
+        const cart = getCart();
+        const menu = getMenuForRestaurant(restaurant.id);
+        const entries = (cart.restaurantId === restaurant.id ? Object.entries(cart.items) : []).map(function ([itemId, qty]) {
+            const dish = menu.find(function (m) { return m.id === itemId; });
+            return dish ? { dish: dish, qty: qty } : null;
+        }).filter(Boolean);
+
+        if (!entries.length) {
+            cartEl.innerHTML = `
+                <h2 style="font-size: 1.3rem; margin-bottom: var(--space-2);">Your Cart</h2>
+                <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: var(--space-4);">Add dishes from <strong>${restaurant.name}</strong> to start your order.</p>
+                <a href="orders.html" class="btn btn-outline-sm" style="width: 100%;">View Past &amp; Live Orders</a>
+            `;
+            return;
+        }
+
+        const subtotal = entries.reduce(function (s, e) { return s + e.dish.price * e.qty; }, 0);
+        const deliveryFee = 29;
+        const taxes = Math.round(subtotal * 0.05);
+        const discount = cart.promo === "SAFEBITE20" ? Math.round(subtotal * 0.2) : 0;
+        const total = Math.max(0, subtotal + deliveryFee + taxes - discount);
+
+        cartEl.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 style="font-size: 1.3rem;">Your Cart</h2>
+                <button type="button" id="clearCartBtn" style="background:none; border:none; color:var(--primary); font-weight:700; font-size:0.82rem; cursor:pointer;">Clear</button>
+            </div>
+            <div class="cart-items-list">
+                ${entries.map(function (e) {
+                    return `
+                        <div class="cart-row">
+                            <div>
+                                <strong style="display:block;">${e.dish.name}</strong>
+                                <span style="color: var(--text-muted); font-size: 0.82rem;">₹${e.dish.price} × ${e.qty}</span>
+                            </div>
+                            <strong>₹${e.dish.price * e.qty}</strong>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+
+            <div style="display: flex; gap: var(--space-2); margin-bottom: var(--space-3);">
+                <input type="text" id="promoInput" class="form-control" placeholder="Promo: SAFEBITE20" value="${cart.promo || ""}" style="padding: 8px 12px; font-size: 0.85rem;">
+                <button type="button" id="applyPromoBtn" class="btn btn-outline-sm">Apply</button>
+            </div>
+
+            <div class="bill-rows">
+                <div class="bill-row"><span>Item Subtotal</span><span>₹${subtotal}</span></div>
+                <div class="bill-row"><span>Delivery Fee</span><span>₹${deliveryFee}</span></div>
+                <div class="bill-row"><span>GST &amp; Packaging (5%)</span><span>₹${taxes}</span></div>
+                ${discount > 0 ? `<div class="bill-row" style="color: var(--safe); font-weight: 700;"><span>Promo (SAFEBITE20)</span><span>−₹${discount}</span></div>` : ""}
+            </div>
+
+            <div class="bill-total"><span>To Pay</span><span>₹${total}</span></div>
+            <button type="button" id="proceedCheckoutBtn" class="btn btn-primary btn-lg" style="width: 100%;">Proceed to Checkout →</button>
+        `;
+
+        document.getElementById("clearCartBtn").addEventListener("click", function () {
+            saveCart({ restaurantId: restaurant.id, items: {}, promo: "" });
+            renderMenuItems();
+            renderCartSidebar();
+        });
+
+        document.getElementById("applyPromoBtn").addEventListener("click", function () {
+            const code = document.getElementById("promoInput").value.trim().toUpperCase();
+            const c = getCart();
+            if (code === "SAFEBITE20") {
+                c.promo = "SAFEBITE20";
+                saveCart(c);
+                showToast("SAFEBITE20 applied — 20% off!");
+                renderCartSidebar();
+            } else {
+                showToast("Try code SAFEBITE20 for 20% off.");
+            }
+        });
+
+        const checkoutBtn = document.getElementById("proceedCheckoutBtn");
+        const modal = document.getElementById("orderWarningModal");
+        checkoutBtn.addEventListener("click", function () {
+            if (restaurant.status === "verified" || !modal) {
+                window.location.href = "checkout.html";
+            } else {
+                document.getElementById("modalTitle").textContent = restaurant.status === "due"
+                    ? "⚠ Inspection Outdated — Confirm Order"
+                    : "✖ High-Risk Safety Alert";
+                document.getElementById("modalDesc").textContent = `${restaurant.name} has a hygiene score of ${restaurant.score}/100 (last checked ${restaurant.lastInspected}). Do you still want to proceed to checkout?`;
+                modal.classList.add("open");
+            }
+        });
+
+        if (modal) {
+            const cancelBtn = document.getElementById("modalCancelBtn");
+            const proceedBtn = document.getElementById("modalProceedBtn");
+            if (cancelBtn) cancelBtn.onclick = function () { modal.classList.remove("open"); };
+            if (proceedBtn) proceedBtn.onclick = function () { window.location.href = "checkout.html"; };
+        }
+    }
+
+    renderOrderShell();
+}
+
+function initCheckoutPage() {
+    const root = document.getElementById("checkoutPageRoot");
+    if (!root) return;
+
+    const cart = getCart();
+    const restaurant = SAFEBITE_RESTAURANTS.find(function (r) { return r.id === cart.restaurantId; });
+    const menu = restaurant ? getMenuForRestaurant(restaurant.id) : [];
+    const entries = restaurant ? Object.entries(cart.items).map(function ([id, qty]) {
+        const d = menu.find(function (m) { return m.id === id; });
+        return d ? { dish: d, qty: qty } : null;
+    }).filter(Boolean) : [];
+
+    if (!restaurant || !entries.length) {
+        root.innerHTML = `
+            <div class="surface-card" style="max-width: 560px; margin: 0 auto; text-align: center;">
+                <h1 class="page-title" style="font-size: 1.85rem;">Your Cart is Empty</h1>
+                <p style="color: var(--text-muted); margin-bottom: var(--space-6);">Pick dishes from a verified kitchen before checking out.</p>
+                <a href="order.html" class="btn btn-primary">Browse Menus</a>
+            </div>
+        `;
+        return;
+    }
+
+    const subtotal = entries.reduce(function (s, e) { return s + e.dish.price * e.qty; }, 0);
+    const deliveryFee = 29;
+    const taxes = Math.round(subtotal * 0.05);
+    const discount = cart.promo === "SAFEBITE20" ? Math.round(subtotal * 0.2) : 0;
+    const total = Math.max(0, subtotal + deliveryFee + taxes - discount);
+
+    const savedUser = JSON.parse(localStorage.getItem("safebite_user") || "null");
+
+    root.innerHTML = `
+        <div class="order-layout">
+            <div class="surface-card">
+                <h1 class="page-title" style="font-size: 1.85rem; margin-bottom: var(--space-5);">Delivery &amp; Payment</h1>
+                <form id="checkoutForm" class="form-stack" novalidate>
+                    <div class="grid-2">
+                        <div class="form-field">
+                            <label for="coName">Recipient Name</label>
+                            <input type="text" id="coName" class="form-control" value="${savedUser ? savedUser.name : ""}" placeholder="e.g. Ananya Sharma" required>
+                            <span class="field-error">Please enter recipient name.</span>
+                        </div>
+                        <div class="form-field">
+                            <label for="coPhone">Phone Number</label>
+                            <input type="tel" id="coPhone" class="form-control" placeholder="10-digit mobile number" required>
+                            <span class="field-error">Enter a valid 10-digit phone number.</span>
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="coAddress">Delivery Address</label>
+                        <textarea id="coAddress" class="form-control" placeholder="Flat / House No., Street, Landmark..." required></textarea>
+                        <span class="field-error">Please enter your delivery address.</span>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Payment Method</label>
+                        <div class="payment-options">
+                            <label class="payment-option"><input type="radio" name="payMethod" value="UPI" checked> UPI</label>
+                            <label class="payment-option"><input type="radio" name="payMethod" value="Card"> Card</label>
+                            <label class="payment-option"><input type="radio" name="payMethod" value="Cash on Delivery"> Cash on Delivery</label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-lg">Place Order • ₹${total}</button>
+                </form>
+            </div>
+
+            <aside class="surface-card cart-card">
+                <h2 style="font-size: 1.3rem; margin-bottom: var(--space-1);">Order Summary</h2>
+                <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: var(--space-4);">From <strong>${restaurant.name}</strong> (${restaurant.score}/100)</p>
+                <div class="cart-items-list">
+                    ${entries.map(function (e) {
+                        return `<div class="cart-row"><span>${e.dish.name} × ${e.qty}</span><strong>₹${e.dish.price * e.qty}</strong></div>`;
+                    }).join("")}
+                </div>
+                <div class="bill-rows">
+                    <div class="bill-row"><span>Subtotal</span><span>₹${subtotal}</span></div>
+                    <div class="bill-row"><span>Delivery Fee</span><span>₹${deliveryFee}</span></div>
+                    <div class="bill-row"><span>GST &amp; Packaging</span><span>₹${taxes}</span></div>
+                    ${discount > 0 ? `<div class="bill-row" style="color:var(--safe); font-weight:700;"><span>Promo</span><span>−₹${discount}</span></div>` : ""}
+                </div>
+                <div class="bill-total"><span>Total Payable</span><span>₹${total}</span></div>
+                <a href="order.html?id=${restaurant.id}" class="btn btn-outline-sm" style="width: 100%;">← Edit Cart</a>
+            </aside>
+        </div>
+    `;
+
+    document.getElementById("checkoutForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const nameEl = document.getElementById("coName");
+        const phoneEl = document.getElementById("coPhone");
+        const addrEl = document.getElementById("coAddress");
+        let valid = true;
+
+        if (nameEl.value.trim().length < 2) { setFieldError(nameEl, "Please enter recipient name."); valid = false; } else { setFieldError(nameEl, ""); }
+        if (!/^\d{10}$/.test(phoneEl.value.replace(/\D/g, ""))) { setFieldError(phoneEl, "Enter a valid 10-digit phone number."); valid = false; } else { setFieldError(phoneEl, ""); }
+        if (addrEl.value.trim().length < 8) { setFieldError(addrEl, "Please enter a complete delivery address."); valid = false; } else { setFieldError(addrEl, ""); }
+        if (!valid) return;
+
+        const payMethod = document.querySelector('input[name="payMethod"]:checked').value;
+        const orders = JSON.parse(localStorage.getItem("safebite_orders") || "[]");
+        orders.unshift({
+            orderId: "SB-" + Math.floor(100000 + Math.random() * 900000),
+            restaurantId: restaurant.id,
+            restaurantName: restaurant.name,
+            restaurantScore: restaurant.score,
+            restaurantStatus: restaurant.statusLabel,
+            items: entries.map(function (en) { return { name: en.dish.name, qty: en.qty, price: en.dish.price }; }),
+            total: total,
+            payment: payMethod,
+            address: addrEl.value.trim(),
+            step: 1,
+            placedAt: "Just now"
+        });
+        localStorage.setItem("safebite_orders", JSON.stringify(orders));
+        saveCart({ restaurantId: null, items: {}, promo: "" });
+        showToast("Order placed! Opening live tracker...");
+        setTimeout(function () {
+            window.location.href = "orders.html";
+        }, 700);
+    });
+}
+
+function initOrdersPage() {
+    const root = document.getElementById("ordersPageRoot");
+    if (!root) return;
+
+    function render() {
+        const orders = JSON.parse(localStorage.getItem("safebite_orders") || "[]");
+        if (!orders.length) {
+            root.innerHTML = `
+                <div class="surface-card" style="max-width: 580px; margin: 0 auto; text-align: center;">
+                    <h1 class="page-title" style="font-size: 1.85rem;">No Orders Placed Yet</h1>
+                    <p style="color: var(--text-muted); margin-bottom: var(--space-6);">Explore verified kitchens and place your first SafeBite order to track it live here.</p>
+                    <a href="order.html" class="btn btn-primary">Order Food Now</a>
+                </div>
+            `;
+            return;
+        }
+
+        const active = orders[0];
+        const steps = ["Order Confirmed", "Kitchen Preparing", "Out for Delivery", "Delivered"];
+        const stepperHTML = steps.map(function (label, idx) {
+            const num = idx + 1;
+            const cls = num < active.step ? "done" : num === active.step ? "current" : "";
+            return `
+                <div class="tracker-step ${cls}">
+                    <div class="tracker-dot">${num < active.step ? "✓" : num}</div>
+                    <strong style="font-size: 0.9rem;">${label}</strong>
+                </div>
+            `;
+        }).join("");
+
+        const pastHTML = orders.slice(1).map(function (o) {
+            return `
+                <div class="checklist-row">
+                    <div>
+                        <strong>${o.orderId} • ${o.restaurantName}</strong>
+                        <p style="font-size: 0.84rem; color: var(--text-muted);">${o.items.map(function (i) { return i.name + " ×" + i.qty; }).join(", ")}</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <strong>₹${o.total}</strong>
+                        <p style="font-size: 0.78rem; color: var(--text-muted);">${o.payment}</p>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        root.innerHTML = `
+            <div class="surface-card" style="margin-bottom: var(--space-8);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-4);">
+                    <div>
+                        <span class="section-kicker">Live Order Tracker • ${active.orderId}</span>
+                        <h1 class="page-title" style="font-size: 1.9rem; margin-bottom: var(--space-1);">${active.restaurantName}</h1>
+                        <p style="color: var(--text-muted);">Kitchen Hygiene: <strong>${active.restaurantScore}/100 (${active.restaurantStatus})</strong> • Paid via <strong>${active.payment}</strong></p>
+                    </div>
+                    <div style="display: flex; gap: var(--space-3); flex-wrap: wrap;">
+                        ${active.step < 4 ? `<button type="button" id="advanceOrderBtn" class="btn btn-primary">Simulate Next Step</button>` : `<span class="cert-tag cert-valid" style="padding: 10px 16px;">✔ Delivered</span>`}
+                        <a href="order.html?id=${active.restaurantId}" class="btn btn-outline">Order Again</a>
+                    </div>
+                </div>
+
+                <div class="tracker-steps">${stepperHTML}</div>
+
+                <div style="padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4);">
+                    <div>
+                        <strong style="font-size: 0.9rem;">Items Ordered:</strong>
+                        <span style="color: var(--text-muted); font-size: 0.9rem;">${active.items.map(function (i) { return i.name + " × " + i.qty; }).join(", ")}</span>
+                    </div>
+                    <strong>Total Paid: ₹${active.total}</strong>
+                </div>
+            </div>
+
+            ${orders.length > 1 ? `<div class="surface-card"><h2 style="font-size: 1.35rem; margin-bottom: var(--space-4);">Previous Orders</h2><div class="checklist-items">${pastHTML}</div></div>` : ""}
+        `;
+
+        const advBtn = document.getElementById("advanceOrderBtn");
+        if (advBtn) {
+            advBtn.addEventListener("click", function () {
+                orders[0].step = Math.min(4, orders[0].step + 1);
+                localStorage.setItem("safebite_orders", JSON.stringify(orders));
+                render();
+                showToast("Order status updated: " + steps[orders[0].step - 1]);
+            });
+        }
+    }
+
+    render();
+}
+
 document.addEventListener("DOMContentLoaded", function () {
     initHeaderScroll();
     initAuthHeaderState();
+    updateHeaderCartBadge();
     initScrollReveal();
     initPageTransitions();
     initExplorePage();
@@ -1579,4 +2138,7 @@ document.addEventListener("DOMContentLoaded", function () {
     initNewsletterForm();
     initAuthForms();
     initOwnerPages();
+    initOrderPage();
+    initCheckoutPage();
+    initOrdersPage();
 });
