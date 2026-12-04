@@ -4526,3 +4526,55 @@ body.has-owner-bg .stat-card {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* =========================================================
+   PURE-CSS ANIMATIONS, TRANSITIONS & NATIVE ACCORDION
+   ========================================================= */
+@view-transition {
+    navigation: auto;
+}
+
+body {
+    animation: fadeSlideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.site-header {
+    box-shadow: var(--shadow-sm);
+}
+
+[data-reveal] {
+    opacity: 1;
+    transform: none;
+    animation: fadeSlideUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@supports (animation-timeline: view()) {
+    [data-reveal] {
+        animation-timeline: view();
+        animation-range: entry 0% cover 22%;
+    }
+}
+
+/* Native <details> / <summary> FAQ Accordion (Zero JS) */
+details.accordion-item summary.accordion-trigger {
+    list-style: none;
+}
+
+details.accordion-item summary.accordion-trigger::-webkit-details-marker {
+    display: none;
+}
+
+details.accordion-item[open] {
+    border-color: var(--border-brand);
+    box-shadow: var(--shadow-md);
+}
+
+details.accordion-item[open] .accordion-icon {
+    transform: rotate(45deg);
+}
+
+details.accordion-item[open] .accordion-content {
+    display: block;
+    animation: fadeSlideUp 0.25s ease;
+}
